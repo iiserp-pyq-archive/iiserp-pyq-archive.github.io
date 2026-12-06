@@ -1,5 +1,5 @@
-const API = 'https://qp-archive-api.YOURSUBDOMAIN.workers.dev';
-const CLIENT_ID = 'YOUR_CLIENT_ID.apps.googleusercontent.com';
+const API = 'https://qp-archive-api.riddhiman-biswas.workers.dev';
+const CLIENT_ID = '739561297834-qdq4di3177dh69lhg5009rptj05tutfd.apps.googleusercontent.com';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -27,7 +27,11 @@ function showLogin(msg) {
 }
 
 function initLogin() {
-  google.accounts.id.initialize({ client_id: CLIENT_ID, callback: handleCredentialResponse, autoselect: false });
+  google.accounts.id.initialize({
+    client_id: CLIENT_ID,
+    callback: onCredential,
+    auto_select: false
+  });
   google.accounts.id.renderButton($('gbtn'), { theme: 'outline', size: 'large' });
 }
 window.onGoogleLibraryLoad = () => { if (!session) initLogin(); };
