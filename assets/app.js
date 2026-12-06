@@ -27,7 +27,7 @@ function showLogin(msg) {
 }
 
 function initLogin() {
-  google.accounts.id.initialize({ client_id: CLIENT_ID, callback: onCredential });
+  google.accounts.id.initialize({ client_id: CLIENT_ID, callback: onCredential, autoselect: false });
   google.accounts.id.renderButton($('gbtn'), { theme: 'outline', size: 'large' });
 }
 window.onGoogleLibraryLoad = () => { if (!session) initLogin(); };
