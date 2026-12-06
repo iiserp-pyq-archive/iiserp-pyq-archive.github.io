@@ -22,3 +22,6 @@ small { color:var(--muted); }
 .btn { display:inline-block; padding:10px 16px; background:var(--accent); color:#fff; border-radius:8px; }
 .btn:hover { text-decoration:none; opacity:.9; }
 @media (max-width:560px) { .row { flex-wrap:wrap; } }
+
+[hidden] { display: none !important; }
+#who { color: var(--muted); margin-left: 16px; font-size: .85rem; }

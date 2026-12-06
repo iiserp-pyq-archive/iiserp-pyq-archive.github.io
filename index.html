@@ -12,13 +12,26 @@
     <nav>
       <a href="upload.html">Upload a paper</a>
       <a href="tools/">PDF tools</a>
+      <span id="who"></span> <a href="#" id="logout">Sign out</a>
     </nav>
   </header>
-  <main>
+
+  <main id="login" hidden>
+    <div class="card" style="text-align:center">
+      <h2>Sign in to view the archive</h2>
+      <p>Use your institute Google account.</p>
+      <div id="gbtn" style="display:inline-block"></div>
+      <p id="login-msg"></p>
+    </div>
+  </main>
+
+  <main id="app" hidden>
     <input id="search" type="search" placeholder="Search course, instructor, year, exam type..." autocomplete="off">
     <div id="crumbs" class="crumbs"></div>
     <ul id="list" class="list"></ul>
   </main>
+
   <script src="assets/app.js"></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
 </body>
 </html>
