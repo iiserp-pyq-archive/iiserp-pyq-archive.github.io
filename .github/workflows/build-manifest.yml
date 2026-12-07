@@ -1,10 +1,12 @@
 name: Build manifest
 
+# Rebuilds manifest.json (the list of papers shown on the site) from the
+# iiserp-pyq-archive/pyq_files repo. Triggered by the Apps Script after each
+# sync, by hand from the Actions tab, and every 6 hours as a fallback.
 on:
-  push:
-    branches: [main]
-    paths: ['papers/**']
   workflow_dispatch:
+  schedule:
+    - cron: '17 */6 * * *'
 
 permissions:
   contents: write
@@ -21,7 +23,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python scripts/generate_manifest.py
+      - name: Clone pyq_files (LFS pointers only)
+        env:
+          GIT_LFS_SKIP_SMUDGE: '1'
+        run: git clone --depth 1 https://github.com/iiserp-pyq-archive/pyq_files.git "$RUNNER_TEMP/pyq_files"
+      - run: python scripts/generate_manifest.py "$RUNNER_TEMP/pyq_files" manifest.json
       - name: Commit manifest
         run: |
           git config user.name "github-actions[bot]"
