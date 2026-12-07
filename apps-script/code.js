@@ -3,6 +3,19 @@ const FOLDERS_SHEET = 'Folders';
 const EDITOR_COLS = ['Target Folder', 'Clean Filename', 'Approved', 'Status', 'GitHub Path'];
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
 const MAX_RUNTIME_MS = 5 * 60 * 1000;
+// Script Properties:
+//   GITHUB_TOKEN  - needs Contents: write on pyq_files and Actions: write on the site repo
+//   GITHUB_OWNER  - iiserp-pyq-archive
+//   GITHUB_REPO   - pyq_files (where papers are stored)
+//   GITHUB_BRANCH - optional, default main
+//   SITE_REPO     - optional, default iiserp-pyq-archive.github.io (rebuilds its manifest)
+const DEFAULT_SITE_REPO = 'iiserp-pyq-archive.github.io';
+const MANIFEST_WORKFLOW = 'build-manifest.yml';
+const SEED_FOLDERS = [
+  'Sem1-3/Others', 'Sem1-3/Sem-1', 'Sem1-3/Sem-2', 'Sem1-3/Sem-3',
+  'Sem4-8/Biology', 'Sem4-8/Chemistry ', 'Sem4-8/Data Science', 'Sem4-8/ECS', 'Sem4-8/HSS',
+  'Sem4-8/Maths', 'Sem4-8/Physics', 'Sem4-8/Science Education ', 'Sem4-8/Trans-Disciplinary'
+];
 
 function onOpen() {
   SpreadsheetApp.getUi().createMenu('Archive')
@@ -30,7 +43,7 @@ function setupSheet() {
   if (!folders) {
     folders = ss.insertSheet(FOLDERS_SHEET);
     folders.getRange('A1').setValue('Folder');
-    folders.getRange('A2:A3').setValues([['Sem1-3'], ['Sem4-8']]);
+    folders.getRange(2, 1, SEED_FOLDERS.length, 1).setValues(SEED_FOLDERS.map(f => [f]));
   }
 
   // Dropdown with a warning only, so editors can type new folders
@@ -45,7 +58,7 @@ function setupSheet() {
   if (!ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'handleFormSubmit')) {
     ScriptApp.newTrigger('handleFormSubmit').forSpreadsheet(ss).onFormSubmit().create();
   }
-  SpreadsheetApp.getUi().alert('Setup done. Now add the Script Properties (GITHUB_TOKEN, GITHUB_OWNER, GITHUB_REPO).');
+  SpreadsheetApp.getUi().alert('Setup done. Now add the Script Properties (GITHUB_TOKEN, GITHUB_OWNER, GITHUB_REPO=pyq_files).');
 }
 
 /* ---------- auto-fill on each new submission ---------- */
@@ -76,7 +89,8 @@ function syncApproved() {
     token: props.getProperty('GITHUB_TOKEN'),
     owner: props.getProperty('GITHUB_OWNER'),
     repo: props.getProperty('GITHUB_REPO'),
-    branch: props.getProperty('GITHUB_BRANCH') || 'main'
+    branch: props.getProperty('GITHUB_BRANCH') || 'main',
+    siteRepo: props.getProperty('SITE_REPO') || DEFAULT_SITE_REPO
   };
   if (!cfg.token || !cfg.owner || !cfg.repo) {
     ui.alert('Missing Script Properties: GITHUB_TOKEN, GITHUB_OWNER, GITHUB_REPO');
@@ -123,6 +137,10 @@ function syncApproved() {
   }
 
   let msg = ok + ' synced, ' + failed + ' failed.';
+  if (ok > 0) {
+    try { triggerManifest(cfg); msg += ' Website list will update in a few minutes.'; }
+    catch (err) { msg += ' (Could not trigger website update: ' + err.message + '. It will update within 6 hours.)'; }
+  }
   if (stopped) msg += ' Time limit reached. Click Sync again to continue.';
   ui.alert(msg);
 }
@@ -150,12 +168,12 @@ function exists(cfg, path) {
   throw new Error('GitHub check failed (' + code + ')');
 }
 
-// Returns papers/<folder>/<name>, adding _v2, _v3... if taken
+// Returns <folder>/<name> in the pyq_files repo, adding _v2, _v3... if taken
 function freePath(cfg, folder, filename) {
   const base = filename.replace(/\.pdf$/i, '');
   let candidate = filename;
   for (let n = 2; n < 50; n++) {
-    const p = 'papers/' + folder + '/' + candidate;
+    const p = folder + '/' + candidate;
     if (!exists(cfg, p)) return p;
     candidate = base + '_v' + n + '.pdf';
   }
@@ -177,6 +195,17 @@ function putFile(cfg, path, b64, message) {
   throw new Error('GitHub kept rejecting the commit (409)');
 }
 
+// Ask the website repo to rebuild manifest.json so new papers show up
+function triggerManifest(cfg) {
+  const url = 'https://api.github.com/repos/' + cfg.owner + '/' + cfg.siteRepo +
+    '/actions/workflows/' + MANIFEST_WORKFLOW + '/dispatches';
+  const res = UrlFetchApp.fetch(url, {
+    method: 'post', contentType: 'application/json', headers: ghHeaders(cfg),
+    payload: JSON.stringify({ ref: 'main' }), muteHttpExceptions: true
+  });
+  if (res.getResponseCode() !== 204) throw new Error('GitHub error ' + res.getResponseCode());
+}
+
 /* ---------- small utilities ---------- */
 function headers(sh) {
   const row = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
@@ -194,8 +223,14 @@ function cleanSeg(s) {
   return String(s).replace(/\s+/g, '').replace(/[^A-Za-z0-9_.-]/g, '').replace(/^\.+/, '');
 }
 
+// Folder names in pyq_files contain spaces and brackets (some even end in a
+// space, e.g. "Sem4-8/Chemistry "), so keep those; drop only unsafe characters.
+function cleanFolderSeg(s) {
+  return String(s).replace(/[^A-Za-z0-9 _.,&()+-]/g, '').replace(/^[.\s]+/, '');
+}
+
 function cleanPath(p) {
-  return String(p).split('/').map(cleanSeg).filter(Boolean).join('/');
+  return String(p).split('/').map(cleanFolderSeg).filter(s => s.trim()).join('/');
 }
 
 function cleanName(n) {
