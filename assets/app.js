@@ -69,7 +69,11 @@ async function api(path) {
     if (window.google) initLogin();
     throw new Error('auth');
   }
-  if (!r.ok) throw new Error('Request failed');
+  if (!r.ok) {
+    let msg = 'Request failed (' + r.status + ')';
+    try { msg = (await r.json()).error || msg; } catch (e) {}
+    throw new Error(msg);
+  }
   return r;
 }
 
@@ -151,7 +155,7 @@ async function start() {
     files = (await (await api('/api/manifest')).json()).files || [];
     render();
   } catch (e) {
-    if (e.message !== 'auth') $('list').innerHTML = '<li class="empty">Could not load the archive.</li>';
+    if (e.message !== 'auth') $('list').innerHTML = '<li class="empty">Error: ' + esc(e.message) + '</li>';
   }
 }
 
