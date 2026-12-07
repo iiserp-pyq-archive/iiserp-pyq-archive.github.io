@@ -24,4 +24,3 @@ small { color:var(--muted); }
 @media (max-width:560px) { .row { flex-wrap:wrap; } }
 
 [hidden] { display: none !important; }
-#who { color: var(--muted); margin-left: 16px; font-size: .85rem; }
